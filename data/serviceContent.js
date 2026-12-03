@@ -53,7 +53,7 @@ export function getServiceCopy(service, cityName, cityKey) {
   if (service === 'oprava-plochej-strechy') {
     return {
       title: `Oprava plochej strechy ${cityName}`,
-      metaDescription: `Zatekáva vám plochá strecha ${loc}? Oprava netesností, lokálne opravy aj celková rekonštrukcia hydroizolácie. Bezplatná obhliadka od TMS HYDRA.`,
+      metaDescription: `Oprava strechy ${loc}: zatieka vám plochá strecha? Nájdeme príčinu, opravíme netesnosti aj celú hydroizoláciu. Bezplatná obhliadka a cenová ponuka od TMS HYDRA.`,
       intro: `Oprava plochej strechy ${loc} začína zistením príčiny zatekania – netesný detail, poškodená fólia, prasknutá lepenka alebo nefunkčný odtok. Podľa stavu navrhneme buď lokálnu opravu, alebo rekonštrukciu hydroizolácie. Na obhliadku prídeme zdarma a povieme vám, čo je skutočne potrebné opraviť.`,
       faq: [
         {
