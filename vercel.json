@@ -1,4 +1,16 @@
 {
+  "redirects": [
+    {
+      "source": "/o-nás",
+      "destination": "/o-nas",
+      "permanent": true
+    },
+    {
+      "source": "/o-n%C3%A1s",
+      "destination": "/o-nas",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",
