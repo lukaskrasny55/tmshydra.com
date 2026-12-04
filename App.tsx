@@ -8,6 +8,7 @@ import { Testimonials } from './components/Testimonials';
 import { Calculator } from './components/Calculator';
 import { BookingCalendar } from './components/BookingCalendar';
 import { CityLinks } from './components/CityLinks';
+import { HomeIntro } from './components/HomeIntro';
 import { Footer } from './components/Footer';
 import { CookieConsent } from './components/CookieConsent';
 
@@ -119,6 +120,7 @@ const HomePage: React.FC = () => (
   <main className="w-full overflow-x-hidden">
     <Hero />
     <FeaturedProjects />
+    <HomeIntro />
     <Testimonials />
     <Calculator />
     <BookingCalendar />
