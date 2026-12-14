@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { getAttribution, type Attribution } from '../attribution';
 
 // Client side of the anti-bot protection for the contact form, calculator and
 // booking form. The server (api/_formGuard.js, api/send-email.js) re-checks
@@ -74,7 +75,7 @@ export interface FormGuard {
   honeypot: string;
   setHoneypot: (v: string) => void;
   /** Fields to merge into the /api/send-email request body. */
-  payload: () => { contact_extra: string; elapsedMs: number };
+  payload: () => { contact_extra: string; elapsedMs: number; attribution?: Attribution };
   /** True when the honeypot is filled or the form was submitted implausibly fast. */
   looksAutomated: () => boolean;
   /** Restart the fill timer (e.g. after a validation error). */
@@ -87,7 +88,11 @@ export function useFormGuard(): FormGuard {
   return {
     honeypot,
     setHoneypot,
-    payload: () => ({ contact_extra: honeypot, elapsedMs: Date.now() - startedAt.current }),
+    payload: () => ({
+      contact_extra: honeypot,
+      elapsedMs: Date.now() - startedAt.current,
+      attribution: getAttribution(),
+    }),
     looksAutomated: () => honeypot.trim().length > 0 || Date.now() - startedAt.current < MIN_FILL_MS,
     resetTimer: () => {
       startedAt.current = Date.now();

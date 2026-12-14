@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { User, Mail, Phone, MessageSquare, Send, CheckCircle } from 'lucide-react';
 import { trackConversion } from './GoogleAds';
 import { HoneypotField, useFormGuard, validateMessage, validateName, validatePhone, wasIgnored } from './formGuard';
@@ -9,9 +9,11 @@ export const ContactForm: React.FC<{ city?: string }> = ({ city }) => {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const guard = useFormGuard();
+  const inFlight = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlight.current) return; // double/triple submit guard
     setFormError(null);
 
     // Honeypot filled: a script, not a visitor. Pretend it worked, send and
@@ -31,6 +33,7 @@ export const ContactForm: React.FC<{ city?: string }> = ({ city }) => {
       return;
     }
 
+    inFlight.current = true;
     setIsSubmitting(true);
 
     try {
@@ -57,6 +60,7 @@ export const ContactForm: React.FC<{ city?: string }> = ({ city }) => {
     } catch (err) {
       alert('Chyba pri odoslaní správy. Skúste to prosím neskôr, alebo nám rovno zavolajte.');
     } finally {
+      inFlight.current = false;
       setIsSubmitting(false);
     }
   };

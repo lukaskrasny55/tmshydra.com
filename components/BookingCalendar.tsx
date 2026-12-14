@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Calendar as CalendarIcon, Clock, CheckCircle, Send, User, Phone, Mail, MapPin, ChevronLeft, ChevronRight } from 'lucide-react';
 import { trackConversion } from './GoogleAds';
 import { HoneypotField, useFormGuard, validateMessage, validateName, validatePhone, wasIgnored } from './formGuard';
@@ -110,8 +110,22 @@ export const BookingCalendar: React.FC = () => {
     viewMonth.getFullYear() < maxSelectable.getFullYear() ||
     (viewMonth.getFullYear() === maxSelectable.getFullYear() && viewMonth.getMonth() < maxSelectable.getMonth());
 
+  // Blocks double/triple submits (3 identical bookings arrived within 0.2 s on
+  // 10.12.2026): a ref changes immediately, unlike state.
+  const inFlight = useRef(false);
+
   const handleBooking = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
+    try {
+      await submitBooking();
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  const submitBooking = async () => {
     setFormError(null);
 
     // Honeypot filled: a script, not a visitor. Pretend it worked, send and

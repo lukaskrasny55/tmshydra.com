@@ -50,6 +50,46 @@ function isValidBookingDate(value) {
   return day >= min && day <= max;
 }
 
+// First-touch attribution sent by the browser (see attribution.ts). Treated as
+// untrusted input: only known keys, strings only, trimmed and length-capped.
+const CHANNELS = ['google_ads', 'google_organic', 'other_organic', 'facebook', 'instagram', 'referral', 'direct'];
+function sanitizeAttribution(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : undefined);
+  const channel = CHANNELS.includes(raw.channel) ? raw.channel : 'unknown';
+  return {
+    channel,
+    utm_source: s(raw.utm_source),
+    utm_medium: s(raw.utm_medium),
+    utm_campaign: s(raw.utm_campaign),
+    utm_term: s(raw.utm_term),
+    gclid: s(raw.gclid),
+    landing_page: s(raw.landing_page),
+    referrer: s(raw.referrer),
+  };
+}
+
+const CHANNEL_LABELS = {
+  google_ads: 'Google reklama',
+  google_organic: 'Google (organické)',
+  other_organic: 'Iný vyhľadávač',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  referral: 'Odkaz z iného webu',
+  direct: 'Priamy vstup',
+  unknown: 'Neznámy',
+};
+
+function attributionSummary(a) {
+  if (!a) return '';
+  const parts = [CHANNEL_LABELS[a.channel] || a.channel];
+  if (a.utm_campaign) parts.push(`kampaň: ${a.utm_campaign}`);
+  if (a.utm_term) parts.push(`slovo: ${a.utm_term}`);
+  if (a.landing_page) parts.push(`vstupná stránka: ${a.landing_page}`);
+  if (a.referrer) parts.push(`z: ${a.referrer}`);
+  return parts.join(' · ');
+}
+
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const RATE_LIMIT_MAX_REQUESTS = 5; // per IP, per window
 
@@ -176,7 +216,7 @@ function wrapEmail(innerHtml) {
 // in by hand. This must never affect the response to the website visitor —
 // any failure (app down, env vars missing, timeout) is swallowed silently.
 // Uses raw (non-HTML-escaped) field values since this is data, not an email.
-async function notifyInspectionsApp({ name, email, phone, address, message, date, time }) {
+async function notifyInspectionsApp({ name, email, phone, address, message, date, time, attribution }) {
   const url = process.env.INSPECTIONS_WEBHOOK_URL;
   const secret = process.env.INSPECTIONS_WEBHOOK_SECRET;
   if (!url || !secret) {
@@ -207,6 +247,9 @@ async function notifyInspectionsApp({ name, email, phone, address, message, date
         date,
         time,
         source: date ? 'booking' : 'web',
+        // Where the visitor came from (channel, campaign, landing page...).
+        // Older versions of the inspections app ignore unknown fields.
+        attribution: attribution || undefined,
       }),
       signal: controller.signal,
     });
@@ -232,7 +275,7 @@ async function notifyInspectionsApp({ name, email, phone, address, message, date
 // in GA4 on 11 Aug even though the client-side code itself was correct).
 // Fire-and-forget from the visitor's perspective is fine here since it's
 // awaited internally (own try/catch, 3s timeout) same as notifyInspectionsApp.
-async function notifyGA4(leadType) {
+async function notifyGA4(leadType, attribution) {
   const measurementId = process.env.GA4_MEASUREMENT_ID;
   const apiSecret = process.env.GA4_MP_API_SECRET;
   if (!measurementId || !apiSecret) {
@@ -256,7 +299,18 @@ async function notifyGA4(leadType) {
         // earlier (client-side, possibly-blocked) session.
         body: JSON.stringify({
           client_id: `server.${Date.now()}.${Math.random().toString(36).slice(2)}`,
-          events: [{ name: 'generate_lead', params: { lead_type: leadType, source: 'server' } }],
+          events: [
+            {
+              name: 'generate_lead',
+              params: {
+                lead_type: leadType,
+                source: 'server',
+                channel: attribution?.channel || 'unknown',
+                campaign: attribution?.utm_campaign,
+                page_path: attribution?.landing_page,
+              },
+            },
+          ],
         }),
         signal: controller.signal,
       }
@@ -383,7 +437,13 @@ export default async function handler(req, res) {
     time: isBooking ? escapeHtml(time.trim()) : undefined,
   };
 
+  const attribution = sanitizeAttribution(req.body.attribution);
+  const sourceLine = attributionSummary(attribution);
+
   const companyEmail = isBooking ? companyBookingEmail(safe) : companyInquiryEmail(safe);
+  if (sourceLine) {
+    companyEmail.html += `<div style="font-family:Arial,sans-serif;font-size:13px;color:#64748b;padding:12px 24px;"><b>Zdroj dopytu:</b> ${escapeHtml(sourceLine)}</div>`;
+  }
   const customerEmail = isBooking ? customerBookingEmail(safe) : customerInquiryEmail(safe);
 
   try {
@@ -420,11 +480,12 @@ export default async function handler(req, res) {
       message: message.trim(),
       date: isBooking ? date.trim() : undefined,
       time: isBooking ? time.trim() : undefined,
+      attribution,
     });
 
     // Same reasoning as notifyInspectionsApp above: awaited, not
     // fire-and-forget, so Vercel doesn't freeze the instance mid-request.
-    await notifyGA4(isBooking ? 'booking' : req.body.leadType === 'quote' ? 'quote' : 'form');
+    await notifyGA4(isBooking ? 'booking' : req.body.leadType === 'quote' ? 'quote' : 'form', attribution);
 
     return res.status(200).json({ success: true });
   } catch (err) {

@@ -14,7 +14,8 @@ import { CookieConsent } from './components/CookieConsent';
 
 import { ROUTE_PATHS, getSlugForPath } from './routePaths';
 import { Seo } from './components/Seo';
-import { GoogleAds } from './components/GoogleAds';
+import { GoogleAds, trackConversion } from './components/GoogleAds';
+import { captureAttribution } from './attribution';
 import { SeoCityPage } from './components/SeoCityPage';
 import GoogleAnalytics from './components/GoogleAnalytics';
 import MetaPixel from './components/MetaPixel';
@@ -130,6 +131,20 @@ const HomePage: React.FC = () => (
 
 const Layout: React.FC = () => {
   const location = useLocation();
+
+  // Remember where the visitor came from (first touch of the visit) and count
+  // every tap on ANY tel: link as a call click, so no phone link can be missed
+  // by a forgotten onClick. trackConversion('call') ignores repeats within a
+  // few seconds, so links that already call it are not counted twice.
+  useEffect(() => {
+    captureAttribution();
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as HTMLElement | null)?.closest?.('a[href^="tel:"]');
+      if (link) trackConversion('call');
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
 
   useEffect(() => {
     if (!location.hash) {

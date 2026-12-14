@@ -1,6 +1,9 @@
 import React from 'react';
 import { trackMetaEvent } from './MetaPixel';
 import { getStoredConsent } from '../consent';
+import { getAttribution } from '../attribution';
+
+let lastCallAt = 0;
 
 // The AW- tag is configured together with GA in GoogleAnalytics.tsx (single
 // shared gtag.js load, see the Consent Mode v2 comment there) — this
@@ -43,6 +46,14 @@ export const trackConversion = (eventName: 'form' | 'booking' | 'call' | 'quote'
     return;
   }
 
+  // The same tap can reach us twice (a link's own onClick plus the global
+  // tel: listener in App.tsx, or a double tap): count one call per 5 seconds.
+  if (eventName === 'call') {
+    const now = Date.now();
+    if (now - lastCallAt < 5000) return;
+    lastCallAt = now;
+  }
+
   const label = CONVERSION_LABELS[eventName];
 
   if (typeof (window as any).gtag === 'function') {
@@ -63,8 +74,12 @@ export const trackConversion = (eventName: 'form' | 'booking' | 'call' | 'quote'
     // double-counted every lead. Only 'call' (no backend request) is sent
     // from the browser.
     if (eventName === 'call') {
+      const attr = getAttribution();
       (window as any).gtag('event', 'generate_lead', {
         lead_type: eventName,
+        channel: attr?.channel || 'unknown',
+        page_path: window.location.pathname,
+        source: 'browser',
       });
     }
   }
