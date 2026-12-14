@@ -8,7 +8,7 @@
 // campaign X / page Y" instead of just "web".
 
 export interface Attribution {
-  channel: string; // google_ads | google_organic | other_organic | facebook | instagram | referral | direct
+  channel: string; // google_ads | google_organic | other_organic | facebook | instagram | referral | other | direct
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
@@ -38,6 +38,8 @@ function detectChannel(a: Omit<Attribution, 'channel'>): string {
   if (/google\./.test(ref)) return 'google_organic';
   if (/bing\.|seznam\.|duckduckgo\.|ecosia\.|yahoo\./.test(ref)) return 'other_organic';
   if (ref) return 'referral';
+  // Tagged link from somewhere we don't recognise (newsletter, QR code, ...).
+  if (source || medium || a.utm_campaign) return 'other';
   return 'direct';
 }
 

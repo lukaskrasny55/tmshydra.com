@@ -52,7 +52,7 @@ function isValidBookingDate(value) {
 
 // First-touch attribution sent by the browser (see attribution.ts). Treated as
 // untrusted input: only known keys, strings only, trimmed and length-capped.
-const CHANNELS = ['google_ads', 'google_organic', 'other_organic', 'facebook', 'instagram', 'referral', 'direct'];
+const CHANNELS = ['google_ads', 'google_organic', 'other_organic', 'facebook', 'instagram', 'referral', 'other', 'direct'];
 function sanitizeAttribution(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const s = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : undefined);
@@ -76,6 +76,7 @@ const CHANNEL_LABELS = {
   facebook: 'Facebook',
   instagram: 'Instagram',
   referral: 'Odkaz z iného webu',
+  other: 'Iný zdroj (UTM)',
   direct: 'Priamy vstup',
   unknown: 'Neznámy',
 };
@@ -226,45 +227,55 @@ async function notifyInspectionsApp({ name, email, phone, address, message, date
       hasUrl: Boolean(url),
       hasSecret: Boolean(secret),
     });
-    return;
+    return false;
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
-  try {
-    const res = await fetch(`${url.replace(/\/$/, '')}/api/web-inquiry`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${secret}`,
-      },
-      body: JSON.stringify({
-        name,
-        email,
-        phone,
-        address,
-        message,
-        date,
-        time,
-        source: date ? 'booking' : 'web',
-        // Where the visitor came from (channel, campaign, landing page...).
-        // Older versions of the inspections app ignore unknown fields.
-        attribution: attribution || undefined,
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) {
+  const body = JSON.stringify({
+    name,
+    email,
+    phone,
+    address,
+    message,
+    date,
+    time,
+    source: date ? 'booking' : 'web',
+    // Where the visitor came from (channel, campaign, landing page...).
+    // Older versions of the inspections app ignore unknown fields.
+    attribution: attribution || undefined,
+  });
+
+  // Two attempts: the first call can hit a cold start of the inspections app
+  // (Prisma + DB wake-up), which is what made the old single 5s attempt time
+  // out. A retry is safe — the app drops a duplicate of the same message from
+  // the same phone/email within 10 minutes.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(`${url.replace(/\/$/, '')}/api/web-inquiry`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${secret}`,
+        },
+        body,
+        signal: controller.signal,
+      });
+      if (res.ok) return true;
       const bodyText = await res.text().catch(() => '');
-      console.error('notifyInspectionsApp: non-OK response', res.status, bodyText.slice(0, 500));
+      console.error('notifyInspectionsApp: non-OK response', attempt, res.status, bodyText.slice(0, 500));
+      // 4xx = our request is wrong (auth/validation); retrying won't help.
+      if (res.status < 500) return false;
+    } catch (err) {
+      // Never rethrown — this must never affect the response to the website
+      // visitor — but logged so failures (bad URL, network, timeout) are
+      // diagnosable instead of silently vanishing.
+      console.error('notifyInspectionsApp: request failed', attempt, err instanceof Error ? err.message : err);
+    } finally {
+      clearTimeout(timeout);
     }
-  } catch (err) {
-    // Never rethrown — this must never affect the response to the website
-    // visitor — but logged so failures (bad URL, network, timeout) are
-    // diagnosable instead of silently vanishing.
-    console.error('notifyInspectionsApp: request failed', err instanceof Error ? err.message : err);
-  } finally {
-    clearTimeout(timeout);
   }
+  return false;
 }
 
 // Server-side GA4 lead tracking, sent via Measurement Protocol straight from
@@ -472,7 +483,7 @@ export default async function handler(req, res) {
     // inspections app. notifyInspectionsApp has its own try/catch and 5s
     // timeout, so this still can never turn into an error response for the
     // website visitor; it just makes sure the call actually finishes first.
-    await notifyInspectionsApp({
+    const savedInApp = await notifyInspectionsApp({
       name: name.trim(),
       email: validatedEmail,
       phone: hasPhone ? phone.trim() : undefined,
@@ -482,6 +493,21 @@ export default async function handler(req, res) {
       time: isBooking ? time.trim() : undefined,
       attribution,
     });
+
+    // If the lead did not make it into the inspections app, tell the office
+    // so it can be added by hand — it must never just silently go missing.
+    if (!savedInApp) {
+      try {
+        await resend.emails.send({
+          from: 'TMS Hydra <info@tmshydra.com>',
+          to: 'info@tmshydra.com',
+          subject: `POZOR: dopyt sa nezapísal do Obhliadok – ${forHeader(name.trim())}`,
+          html: `<div style="font-family:Arial,sans-serif;font-size:14px;"><p>Dopyt z webu prišiel e-mailom, ale nepodarilo sa ho zapísať do appky Obhliadky. Pridaj ho prosím ručne.</p><p><b>Meno:</b> ${safe.name}<br><b>Telefón:</b> ${safe.phone || '–'}<br><b>E-mail:</b> ${safe.email}${isBooking ? `<br><b>Termín:</b> ${safe.date} ${safe.time}<br><b>Adresa:</b> ${safe.address}` : ''}</p><p>${safe.message}</p></div>`,
+        });
+      } catch (err) {
+        console.error('inspections-app alert email failed', err instanceof Error ? err.message : err);
+      }
+    }
 
     // Same reasoning as notifyInspectionsApp above: awaited, not
     // fire-and-forget, so Vercel doesn't freeze the instance mid-request.
