@@ -28,3 +28,5 @@ dist-ssr
 # Nepatrí do tohto repozitára (samostatný projekt/appka žijúca vo vlastnom repu)
 inspections/
 .claude/
+
+tmshydra.com/
