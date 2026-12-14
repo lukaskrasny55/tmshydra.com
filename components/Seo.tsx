@@ -53,8 +53,8 @@ const seoData: Record<string, { title: string; description: string; keywords: st
     keywords: 'poradňa hydroizolácia, údržba plochej strechy, blog strechy, TMS HYDRA',
   },
   'price-landing': {
-    title: 'Hydroizolácia plochej strechy cena od 15 €/m² | TMS HYDRA',
-    description: 'Koľko stojí hydroizolácia plochej strechy? Orientačná cena od 15 €/m² (PVC, TPO, EPDM), záruka až 15 rokov. Bezplatná obhliadka a cenová ponuka po celom Slovensku.',
+    title: 'Hydroizolácia plochej strechy cena 2026: cenník za m² | TMS HYDRA',
+    description: 'Cenník 2026: fólia 15–30 €/m², kompletná skladba 30–50 €/m², so zateplením 80–100 €/m². Príklad pre strechu 100 m², čo je v cene a bezplatná obhliadka.',
     keywords: 'hydroizolácia plochej strechy cena, cena za m2, cenník hydroizolácie strechy, TMS HYDRA',
   },
   'sos-landing': {

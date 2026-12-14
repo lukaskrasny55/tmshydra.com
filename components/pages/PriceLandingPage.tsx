@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { Phone, ArrowRight } from 'lucide-react';
 import { HeroSection } from '../HeroSection';
 import { ProcessSection } from '../ProcessSection';
@@ -37,17 +38,51 @@ const priceTiers = [
 const faqSnippets = [
   {
     q: 'Koľko stojí hydroizolácia plochej strechy?',
-    a: 'Cena sa vždy odvíja od stavu pôvodnej strechy, zvolenej fólie a veľkosti plochy. Presné číslo vám vieme povedať až po bezplatnej obhliadke, kde zmeriame strechu, posúdime jej stav a navrhneme riešenie na mieru.',
+    a: 'Orientačne od 15 €/m² za samotnú hydroizolačnú fóliu, 30 – 50 €/m² za kompletnú skladbu neizolovanej strechy a 80 – 100 €/m² za strechu s tepelnou izoláciou. Presné číslo vám vieme povedať až po bezplatnej obhliadke, kde zmeriame strechu, posúdime jej stav a navrhneme riešenie na mieru.',
+  },
+  {
+    q: 'Prečo je taký rozdiel medzi 15 a 100 €/m²?',
+    a: 'Nižšia cena platí, keď sa na zdravý a suchý podklad kladie len nová fólia. Vyššia cena zahŕňa odstránenie starej skladby, parozábranu, tepelnú izoláciu, spádové kliny a nové detaily (atiky, vpuste, oplechovanie). Rozhoduje teda stav strechy a rozsah prác, nie len samotný materiál.',
+  },
+  {
+    q: 'Koľko bude stáť strecha s plochou 100 m²?',
+    a: 'Pri neizolovanej plochej streche s kompletnou skladbou vychádza 100 m² orientačne na 3 000 – 5 000 €, pri streche so zateplením na 8 000 – 10 000 €. Malé a členité strechy s množstvom prestupov vychádzajú na meter drahšie, väčšie plochy naopak lacnejšie.',
+  },
+  {
+    q: 'Čo by mala cenová ponuka obsahovať?',
+    a: 'Skladbu vrstiev, typ a hrúbku fólie, riešenie detailov (atiky, prestupy, vpuste), odvoz starého materiálu a záručné podmienky. Pri porovnávaní ponúk nepozerajte len na cenu za m² – najlacnejšia ponuka často vynecháva položky, ktoré sa neskôr doplácajú.',
+  },
+  {
+    q: 'Je obhliadka a cenová ponuka naozaj zadarmo?',
+    a: 'Áno. Na obhliadke strechu premeriame, posúdime stav hydroizolácie aj podkladu a navrhneme riešenie. Cenovú ponuku dostanete bez akéhokoľvek záväzku.',
   },
   {
     q: 'Aký je rozdiel medzi PVC, TPO a EPDM fóliou?',
     a: 'PVC a TPO fólie majú životnosť okolo 40 – 50 rokov, EPDM kaučuková fólia vydrží pri správnej montáži aj 50 až 80 rokov. Ktorý materiál je pre vašu strechu najvhodnejší, vám radi odporučíme priamo na mieste.',
   },
+  {
+    q: 'Kedy je najlepší čas na hydroizoláciu strechy?',
+    a: 'Hydroizolácia sa realizuje za suchého počasia, preto je hlavná sezóna od jari do jesene. Obhliadku a ponuku sa oplatí riešiť už v zime – na jar sú termíny rýchlo obsadené.',
+  },
 ];
+
+// FAQ structured data so Google can show the answers directly in results.
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqSnippets.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
 
 export const PriceLandingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50">
+      <Helmet>
+        <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
+      </Helmet>
       <HeroSection
         title="HYDROIZOLÁCIA PLOCHEJ STRECHY"
         accentTitle="CENA A OBHLIADKA ZADARMO"
@@ -93,6 +128,15 @@ export const PriceLandingPage: React.FC = () => {
               </div>
             ))}
           </div>
+
+          <p className="text-slate-600 mt-6">
+            <strong className="text-slate-900">Príklad:</strong> neizolovaná plochá strecha s plochou 100 m² a kompletnou skladbou vychádza orientačne na 3 000 – 5 000 €.
+            Z čoho sa cena skladá, vysvetľujeme v článku{' '}
+            <Link to={`${ROUTE_PATHS.blog}/kolko-stoji-hydroizolacia-plochej-strechy`} className="text-blue-600 font-bold hover:underline">
+              Koľko stojí hydroizolácia plochej strechy
+            </Link>
+            .
+          </p>
         </div>
 
         {/* PREČO MY */}
